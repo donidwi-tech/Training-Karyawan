@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Aplikasi Training Karyawan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f4f6f8; margin:0; }
+    header { background:#1f2937; color:#fff; padding:16px; }
+    nav button { margin-right:8px; }
+    .container { padding:20px; }
+    .card { background:#fff; padding:16px; border-radius:8px; margin-bottom:16px; box-shadow:0 2px 6px rgba(0,0,0,.1); }
+    table { width:100%; border-collapse:collapse; }
+    th,td { border:1px solid #ddd; padding:8px; text-align:left; }
+    th { background:#f1f5f9; }
+    input, select, button { padding:6px; margin:4px 0; }
+    button { cursor:pointer; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+<header>
+  <h2>📘 Aplikasi Manajemen Pelatihan Karyawan</h2>
+  <nav>
+    <button onclick="show('dashboard')">Dashboard</button>
+    <button onclick="show('karyawan')">Data Karyawan</button>
+    <button onclick="show('pelatihan')">Master Pelatihan</button>
+    <button onclick="show('input')">Input Pelatihan</button>
+    <button onclick="show('reminder')">Reminder</button>
+  </nav>
+</header>
+
+<div class="container">
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="card">
+  <h3>Dashboard Progress Pelatihan</h3>
+  <canvas id="chart"></canvas>
+</div>
+
+<!-- KARYAWAN -->
+<div id="karyawan" class="card hidden">
+  <h3>Data Karyawan</h3>
+  <input id="nik" placeholder="NIK" />
+  <input id="nama" placeholder="Nama" />
+  <input id="dept" placeholder="Departemen" />
+  <input id="atasan" placeholder="Atasan" />
+  <button onclick="addKaryawan()">Tambah</button>
+  <table id="tblKaryawan"></table>
+</div>
+
+<!-- MASTER PELATIHAN -->
+<div id="pelatihan" class="card hidden">
+  <h3>Master Pelatihan</h3>
+  <input id="judul" placeholder="Nama Pelatihan / SOP" />
+  <label><input type="checkbox" id="tahunan" /> Wajib Tahunan</label>
+  <button onclick="addPelatihan()">Tambah</button>
+  <table id="tblPelatihan"></table>
+</div>
+
+<!-- INPUT TRAINING -->
+<div id="input" class="card hidden">
+  <h3>Input Pelatihan</h3>
+  <select id="pilihPelatihan"></select>
+  <input type="date" id="tgl" />
+  <div id="listPeserta"></div>
+  <button onclick="simpanTraining()">Simpan</button>
+</div>
+
+<!-- REMINDER -->
+<div id="reminder" class="card hidden">
+  <h3>Reminder Training Tahunan</h3>
+  <table id="tblReminder"></table>
+</div>
+
+</div>
+
+<script>
+// ===== STORAGE =====
+let karyawan = JSON.parse(localStorage.getItem('karyawan')||'[]');
+let pelatihan = JSON.parse(localStorage.getItem('pelatihan')||'[]');
+let training = JSON.parse(localStorage.getItem('training')||'[]');
+
+function save(){
+  localStorage.setItem('karyawan',JSON.stringify(karyawan));
+  localStorage.setItem('pelatihan',JSON.stringify(pelatihan));
+  localStorage.setItem('training',JSON.stringify(training));
+}
+
+function show(id){
+  document.querySelectorAll('.card').forEach(c=>c.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  render();
+}
+
+// ===== KARYAWAN =====
+function addKaryawan(){
+  karyawan.push({nik:nik.value,nama:nama.value,dept:dept.value,atasan:atasan.value});
+  save(); render();
+}
+
+function renderKaryawan(){
+  tblKaryawan.innerHTML='<tr><th>NIK</th><th>Nama</th><th>Dept</th><th>Atasan</th></tr>'+
+  karyawan.map(k=>`<tr><td>${k.nik}</td><td>${k.nama}</td><td>${k.dept}</td><td>${k.atasan}</td></tr>`).join('');
+}
+
+// ===== PELATIHAN =====
+function addPelatihan(){
+  pelatihan.push({judul:judul.value,tahunan:tahunan.checked});
+  save(); render();
+}
+
+function renderPelatihan(){
+  tblPelatihan.innerHTML='<tr><th>Pelatihan</th><th>Tahunan</th></tr>'+
+  pelatihan.map(p=>`<tr><td>${p.judul}</td><td>${p.tahunan?'Ya':'Tidak'}</td></tr>`).join('');
+  pilihPelatihan.innerHTML=pelatihan.map((p,i)=>`<option value="${i}">${p.judul}</option>`).join('');
+}
+
+// ===== INPUT TRAINING =====
+function renderPeserta(){
+  listPeserta.innerHTML = karyawan.map((k,i)=>
+    `<label><input type="checkbox" value="${i}"> ${k.nama}</label><br>`
+  ).join('');
+}
+
+function simpanTraining(){
+  let peserta=[...document.querySelectorAll('#listPeserta input:checked')].map(i=>karyawan[i.value]);
+  training.push({pelatihan:pelatihan[pilihPelatihan.value],tanggal:tgl.value,peserta});
+  save(); alert('Tersimpan'); render();
+}
+
+// ===== REMINDER =====
+function renderReminder(){
+  let rows='';
+  let now=new Date();
+  training.forEach(t=>{
+    if(t.pelatihan.tahunan){
+      let d=new Date(t.tanggal);
+      if((now-d)/(1000*60*60*24)>335){
+        t.peserta.forEach(p=>{
+          rows+=`<tr><td>${p.nama}</td><td>${t.pelatihan.judul}</td><td>${t.tanggal}</td></tr>`;
+        });
+      }
+    }
+  });
+  tblReminder.innerHTML='<tr><th>Nama</th><th>Pelatihan</th><th>Terakhir</th></tr>'+rows;
+}
+
+// ===== DASHBOARD =====
+function renderChart(){
+  let labels=pelatihan.map(p=>p.judul);
+  let data=labels.map(l=>training.filter(t=>t.pelatihan.judul===l).length);
+  new Chart(chart,{type:'bar',data:{labels,datasets:[{data}]}});
+}
+
+function render(){
+  renderKaryawan();
+  renderPelatihan();
+  renderPeserta();
+  renderReminder();
+  renderChart();
+}
+
+render();
+</script>
+</body>
+</html>
